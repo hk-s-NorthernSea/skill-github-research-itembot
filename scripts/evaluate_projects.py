@@ -3,6 +3,7 @@
 GitHub 开源项目应用价值评估模块
 
 基于 repo-radar-mcp 的评分算法进行增强，增加应用价值维度的评估。
+集成 GitHub API 远程分析能力，支持深度代码分析。
 
 MIT License
 基于 Repo Radar MCP (Copyright (c) 2026 Javier Morrón) 的评分逻辑进行扩展
@@ -11,6 +12,12 @@ MIT License
 from datetime import datetime, timezone
 from math import log10
 from typing import Any, Optional
+
+# 导入远程分析模块
+try:
+    from . import github_api
+except ImportError:
+    import github_api
 
 
 def parse_datetime(value: str | None) -> datetime | None:
@@ -173,62 +180,121 @@ def calculate_maturity_score(repo: dict[str, Any]) -> dict[str, Any]:
     return {"score": min(100, score), "reasons": reasons}
 
 
-def calculate_integration_score(repo: dict[str, Any], readme_content: str = "") -> dict[str, Any]:
+def calculate_integration_score(repo: dict[str, Any], readme_content: str = "", deep_analysis: Optional[dict] = None) -> dict[str, Any]:
     """计算集成价值评分 (0-100)
     
-    注意：这是基于元数据的初步评估，深入评估需要分析源码
+    支持基于元数据的初步评估，以及基于 GitHub API 深度分析的增强评估。
+    
+    Args:
+        repo: 仓库元数据
+        readme_content: README 内容
+        deep_analysis: GitHub API 深度分析结果 (可选)
     """
     score = 50  # 基础分
     reasons = []
     
-    readme_lower = readme_content.lower() if readme_content else ""
-    
-    # 检查文档完整度信号
-    doc_signals = {
-        "installation": ["install", "getting started", "quick start", "pip install", "npm install"],
-        "usage": ["usage", "example", "how to use"],
-        "api": ["api", "reference", "documentation"],
-        "config": ["configuration", "config", "settings", "environment"],
-    }
-    
-    found_docs = []
-    for doc_type, keywords in doc_signals.items():
-        if any(kw in readme_lower for kw in keywords):
-            found_docs.append(doc_type)
-    
-    if len(found_docs) >= 3:
-        score += 25
-        reasons.append(f"文档完整度高 ({', '.join(found_docs)})")
-    elif len(found_docs) >= 2:
-        score += 15
-        reasons.append(f"有基本文档 ({', '.join(found_docs)})")
-    elif len(found_docs) >= 1:
-        score += 5
-        reasons.append("文档较少")
+    # 如果有深度分析结果，使用更精确的评估
+    if deep_analysis:
+        code_quality = deep_analysis.get("code_quality", {})
+        documentation = deep_analysis.get("documentation", {})
+        structure = deep_analysis.get("structure", {})
+        
+        # 代码质量评估
+        if code_quality.get("has_tests"):
+            score += 10
+            reasons.append("✓ 有测试代码")
+        
+        if code_quality.get("has_ci"):
+            score += 8
+            reasons.append("✓ 有 CI/CD 自动化")
+        
+        if code_quality.get("has_types"):
+            score += 5
+            reasons.append("✓ 有类型定义")
+        
+        if code_quality.get("has_linting"):
+            score += 3
+            reasons.append("✓ 有代码风格检查")
+        
+        # 文档评估
+        readme_quality = documentation.get("readme_quality", "unknown")
+        if readme_quality == "excellent":
+            score += 15
+            reasons.append("文档非常完善")
+        elif readme_quality == "good":
+            score += 10
+            reasons.append("文档较为完善")
+        elif readme_quality == "basic":
+            score += 5
+            reasons.append("有基本文档")
+        
+        if documentation.get("has_examples"):
+            score += 5
+            reasons.append("有示例代码")
+        
+        if documentation.get("has_api_docs"):
+            score += 5
+            reasons.append("有 API 文档")
+        
+        # 技术栈评估
+        tech = structure.get("tech_indicators", {})
+        if tech.get("frameworks"):
+            reasons.append(f"技术栈: {', '.join(tech['frameworks'][:3])}")
+        
+        if "Docker" in tech.get("frameworks", []) or "Docker Compose" in tech.get("frameworks", []):
+            score += 5
+            reasons.append("支持容器化部署")
+        
     else:
-        reasons.append("文档信息不足")
-    
-    # 检查技术栈信号
-    tech_signals = {
-        "python": ["python", "pip", "pypi", ".py"],
-        "javascript": ["npm", "node", "yarn", "javascript", "typescript"],
-        "docker": ["docker", "container", "dockerfile"],
-        "api": ["rest", "graphql", "api", "endpoint"],
-        "cli": ["cli", "command line", "terminal"],
-    }
-    
-    found_tech = []
-    for tech, keywords in tech_signals.items():
-        if any(kw in readme_lower for kw in keywords):
-            found_tech.append(tech)
-    
-    if "docker" in found_tech:
-        score += 10
-        reasons.append("支持 Docker 部署")
-    
-    if "api" in found_tech or "cli" in found_tech:
-        score += 10
-        reasons.append("提供 API/CLI 接口")
+        # 回退到基于 README 的评估
+        readme_lower = readme_content.lower() if readme_content else ""
+        
+        # 检查文档完整度信号
+        doc_signals = {
+            "installation": ["install", "getting started", "quick start", "pip install", "npm install"],
+            "usage": ["usage", "example", "how to use"],
+            "api": ["api", "reference", "documentation"],
+            "config": ["configuration", "config", "settings", "environment"],
+        }
+        
+        found_docs = []
+        for doc_type, keywords in doc_signals.items():
+            if any(kw in readme_lower for kw in keywords):
+                found_docs.append(doc_type)
+        
+        if len(found_docs) >= 3:
+            score += 25
+            reasons.append(f"文档完整度高 ({', '.join(found_docs)})")
+        elif len(found_docs) >= 2:
+            score += 15
+            reasons.append(f"有基本文档 ({', '.join(found_docs)})")
+        elif len(found_docs) >= 1:
+            score += 5
+            reasons.append("文档较少")
+        else:
+            reasons.append("文档信息不足")
+        
+        # 检查技术栈信号
+        tech_signals = {
+            "python": ["python", "pip", "pypi", ".py"],
+            "javascript": ["npm", "node", "yarn", "javascript", "typescript"],
+            "docker": ["docker", "container", "dockerfile"],
+            "api": ["rest", "graphql", "api", "endpoint"],
+            "cli": ["cli", "command line", "terminal"],
+        }
+        
+        found_tech = []
+        for tech, keywords in tech_signals.items():
+            if any(kw in readme_lower for kw in keywords):
+                found_tech.append(tech)
+        
+        if "docker" in found_tech:
+            score += 10
+            reasons.append("支持 Docker 部署")
+        
+        if "api" in found_tech or "cli" in found_tech:
+            score += 10
+            reasons.append("提供 API/CLI 接口")
     
     # 检查项目是否活跃
     if repo.get("archived"):
@@ -241,7 +307,8 @@ def calculate_integration_score(repo: dict[str, Any], readme_content: str = "") 
 def evaluate_project(
     repo: dict[str, Any],
     readme_content: str = "",
-    user_requirements: Optional[dict[str, Any]] = None
+    user_requirements: Optional[dict[str, Any]] = None,
+    deep_analysis: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     综合评估项目的应用价值
@@ -250,6 +317,7 @@ def evaluate_project(
         repo: 仓库信息 (来自 repo-radar-mcp)
         readme_content: README 内容
         user_requirements: 用户需求 (可选，用于匹配度评估)
+        deep_analysis: GitHub API 深度分析结果 (可选，用于增强评估)
     
     Returns:
         完整的评估结果
@@ -258,22 +326,51 @@ def evaluate_project(
     activity = calculate_activity_score(repo)
     community = calculate_community_score(repo)
     maturity = calculate_maturity_score(repo)
-    integration = calculate_integration_score(repo, readme_content)
+    integration = calculate_integration_score(repo, readme_content, deep_analysis)
+    
+    # 如果有深度分析，添加额外评估维度
+    code_quality_score = 50  # 默认分
+    maintenance_score = 50  # 默认分
+    
+    if deep_analysis:
+        code_quality_score = deep_analysis.get("code_quality", {}).get("quality_score", 50)
+        maintenance_score = deep_analysis.get("maintenance", {}).get("maintenance_score", 50)
     
     # 计算综合评分 (加权平均)
-    weights = {
-        "activity": 0.25,      # 活跃度
-        "community": 0.20,     # 社区
-        "maturity": 0.25,      # 成熟度
-        "integration": 0.30,   # 集成价值
-    }
-    
-    total_score = (
-        activity["score"] * weights["activity"] +
-        community["score"] * weights["community"] +
-        maturity["score"] * weights["maturity"] +
-        integration["score"] * weights["integration"]
-    )
+    if deep_analysis:
+        # 有深度分析时使用更精细的权重
+        weights = {
+            "activity": 0.15,
+            "community": 0.15,
+            "maturity": 0.15,
+            "integration": 0.20,
+            "code_quality": 0.20,
+            "maintenance": 0.15,
+        }
+        
+        total_score = (
+            activity["score"] * weights["activity"] +
+            community["score"] * weights["community"] +
+            maturity["score"] * weights["maturity"] +
+            integration["score"] * weights["integration"] +
+            code_quality_score * weights["code_quality"] +
+            maintenance_score * weights["maintenance"]
+        )
+    else:
+        # 无深度分析时使用原始权重
+        weights = {
+            "activity": 0.25,
+            "community": 0.20,
+            "maturity": 0.25,
+            "integration": 0.30,
+        }
+        
+        total_score = (
+            activity["score"] * weights["activity"] +
+            community["score"] * weights["community"] +
+            maturity["score"] * weights["maturity"] +
+            integration["score"] * weights["integration"]
+        )
     
     # 确定推荐类型
     if total_score >= 80:
@@ -302,7 +399,21 @@ def evaluate_project(
     all_reasons.extend([f"[成熟度] {r}" for r in maturity["reasons"]])
     all_reasons.extend([f"[集成] {r}" for r in integration["reasons"]])
     
-    return {
+    # 添加深度分析的原因
+    if deep_analysis:
+        code_quality = deep_analysis.get("code_quality", {})
+        maintenance = deep_analysis.get("maintenance", {})
+        documentation = deep_analysis.get("documentation", {})
+        
+        all_reasons.extend([f"[代码质量] {r}" for r in code_quality.get("quality_notes", [])])
+        all_reasons.extend([f"[维护状态] {r}" for r in maintenance.get("maintenance_notes", [])])
+        all_reasons.extend([f"[文档] {r}" for r in documentation.get("documentation_notes", [])])
+        
+        # 添加警告
+        for warning in deep_analysis.get("warnings", []):
+            all_reasons.append(f"[警告] {warning}")
+    
+    result = {
         "full_name": repo.get("full_name"),
         "scores": {
             "activity": activity["score"],
@@ -319,8 +430,58 @@ def evaluate_project(
             "community": community,
             "maturity": maturity,
             "integration": integration,
-        }
+        },
+        "has_deep_analysis": deep_analysis is not None,
     }
+    
+    # 如果有深度分析，添加额外评分
+    if deep_analysis:
+        result["scores"]["code_quality"] = code_quality_score
+        result["scores"]["maintenance"] = maintenance_score
+        result["deep_analysis_summary"] = deep_analysis.get("analysis_summary", [])
+        result["recommendations"] = deep_analysis.get("recommendations", [])
+    
+    return result
+
+
+def evaluate_project_with_remote_analysis(
+    repo: dict[str, Any],
+    readme_content: str = "",
+    user_requirements: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
+    """
+    使用远程 GitHub API 进行深度分析的项目评估
+    
+    自动调用 GitHub API 获取代码结构、质量指标等信息
+    
+    Args:
+        repo: 仓库信息 (来自 repo-radar-mcp)
+        readme_content: README 内容
+        user_requirements: 用户需求 (可选)
+    
+    Returns:
+        包含深度分析的完整评估结果
+    """
+    full_name = repo.get("full_name", "")
+    
+    if not full_name or "/" not in full_name:
+        # 无法进行深度分析，回退到基础评估
+        return evaluate_project(repo, readme_content, user_requirements)
+    
+    # 执行远程深度分析
+    try:
+        deep_analysis = github_api.quick_analyze(full_name)
+        
+        if deep_analysis.get("error"):
+            # 分析失败，回退到基础评估
+            print(f"深度分析失败: {deep_analysis['error']}")
+            return evaluate_project(repo, readme_content, user_requirements)
+        
+        return evaluate_project(repo, readme_content, user_requirements, deep_analysis)
+    
+    except Exception as e:
+        print(f"远程分析异常: {e}")
+        return evaluate_project(repo, readme_content, user_requirements)
 
 
 def compare_projects(evaluations: list[dict[str, Any]]) -> dict[str, Any]:
@@ -377,6 +538,8 @@ def compare_projects(evaluations: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    import sys
+    
     # 测试示例
     sample_repo = {
         "full_name": "example/project",
@@ -391,7 +554,39 @@ if __name__ == "__main__":
         "archived": False,
     }
     
+    # 基础评估测试
+    print("=== 基础评估 ===")
     result = evaluate_project(sample_repo, "# Example\n\nInstallation: pip install example\n\nUsage: import example")
     
     import json
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    
+    # 如果提供了仓库名，进行远程深度分析
+    if len(sys.argv) > 1:
+        repo_name = sys.argv[1]
+        print(f"\n=== 远程深度分析: {repo_name} ===")
+        
+        # 构造基础 repo 信息
+        test_repo = {
+            "full_name": repo_name,
+            "stars": 0,
+            "forks": 0,
+            "open_issues": 0,
+        }
+        
+        # 尝试获取真实信息
+        repo_info = github_api.get_repository_info(*repo_name.split("/", 1))
+        if repo_info:
+            test_repo.update({
+                "stars": repo_info.get("stargazers_count", 0),
+                "forks": repo_info.get("forks_count", 0),
+                "open_issues": repo_info.get("open_issues_count", 0),
+                "license": repo_info.get("license", {}).get("spdx_id") if repo_info.get("license") else None,
+                "language": repo_info.get("language"),
+                "description": repo_info.get("description"),
+                "updated_at": repo_info.get("updated_at"),
+                "archived": repo_info.get("archived", False),
+            })
+        
+        result = evaluate_project_with_remote_analysis(test_repo)
+        print(json.dumps(result, indent=2, ensure_ascii=False))

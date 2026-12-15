@@ -24,8 +24,11 @@ reports/*.md
 reports/*.html
 upstream/
 
-# Kiro
-.kiro/
+# Kiro (keep steering for Skill distribution)
+.kiro/hooks/
+.kiro/settings/
+.kiro/agents/
+# .kiro/steering/ is tracked - it's part of the Skill
 
 # Environment
 .env
