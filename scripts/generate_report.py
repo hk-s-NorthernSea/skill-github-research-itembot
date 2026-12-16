@@ -93,19 +93,27 @@ def generate_candidate_section(
     lines.append(f"| 💡 推荐类型 | {format_recommendation_badge(evaluation['recommendation'])} |")
     lines.append("")
     
-    # 描述
+    # 一句话描述
     if repo.get("description"):
-        lines.append(f"**项目描述**: {repo['description']}")
+        lines.append(f"**一句话介绍**: {repo['description']}")
         lines.append("")
     
     # Topics
     topics = repo.get("topics", [])
     if topics:
-        lines.append(f"**标签**: {', '.join(f'`{t}`' for t in topics[:5])}")
+        lines.append(f"**标签**: {', '.join(f'`{t}`' for t in topics[:8])}")
+        lines.append("")
+    
+    # 项目详细介绍（从 README 提取）
+    readme_summary = repo.get("readme_summary", "")
+    if readme_summary:
+        lines.append("#### 📖 项目介绍")
+        lines.append("")
+        lines.append(readme_summary)
         lines.append("")
     
     # 评估详情
-    lines.append("#### 评估详情")
+    lines.append("#### 📊 评估详情")
     lines.append("")
     lines.append("| 维度 | 评分 | 说明 |")
     lines.append("|------|------|------|")
@@ -118,14 +126,35 @@ def generate_candidate_section(
         "integration": "集成价值"
     }
     
-    for dim, name in dim_names.items():
+    for dim, dim_label in dim_names.items():
         detail = details.get(dim, {})
         score = detail.get("score", 0)
         reasons = detail.get("reasons", [])
         reason_text = reasons[0] if reasons else "-"
-        lines.append(f"| {name} | {format_score_badge(score)} | {reason_text} |")
+        lines.append(f"| {dim_label} | {format_score_badge(score)} | {reason_text} |")
     
     lines.append("")
+    
+    # 添加深度分析摘要（如果有）
+    if evaluation.get("has_deep_analysis"):
+        deep_summary = evaluation.get("deep_analysis_summary", [])
+        recommendations = evaluation.get("recommendations", [])
+        
+        if deep_summary or recommendations:
+            lines.append("#### 🔍 深度分析")
+            lines.append("")
+            
+            if deep_summary:
+                for item in deep_summary[:4]:
+                    lines.append(f"- {item}")
+            
+            if recommendations:
+                lines.append("")
+                lines.append("**改进建议**:")
+                for rec in recommendations[:3]:
+                    lines.append(f"- {rec}")
+            
+            lines.append("")
     
     return "\n".join(lines)
 

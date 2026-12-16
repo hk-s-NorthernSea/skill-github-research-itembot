@@ -104,6 +104,10 @@ def analyze_and_evaluate_repo(full_name: str) -> tuple[Optional[dict], Optional[
     if not readme:
         readme = github_api.get_file_content(owner, repo, "readme.md")
     
+    # 提取 README 摘要（项目介绍）
+    readme_summary = extract_readme_summary(readme) if readme else ""
+    repo_info["readme_summary"] = readme_summary
+    
     # 执行评估
     evaluation = evaluate_projects.evaluate_project(
         repo_info,
@@ -114,6 +118,141 @@ def analyze_and_evaluate_repo(full_name: str) -> tuple[Optional[dict], Optional[
     print(f"  ✓ 评估完成: {evaluation['scores']['total']:.1f} 分 - {evaluation['recommendation']}")
     
     return repo_info, evaluation, deep_analysis
+
+
+def extract_readme_summary(readme_content: str, max_length: int = 2000) -> str:
+    """
+    从 README 中提取项目介绍摘要
+    
+    策略：
+    1. 提取标题后的第一段介绍
+    2. 提取 Features/功能/What is 部分
+    3. 限制总长度
+    """
+    if not readme_content:
+        return ""
+    
+    lines = readme_content.split("\n")
+    summary_parts = []
+    
+    intro_lines = []
+    features_lines = []
+    what_is_lines = []
+    
+    in_intro = False
+    in_features = False
+    in_what_is = False
+    skip_badges = True  # 跳过开头的徽章区域
+    
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        
+        # 跳过空行
+        if not stripped:
+            if in_intro and intro_lines:
+                in_intro = False  # 遇到空行结束介绍段落
+            continue
+        
+        # 跳过徽章行和 HTML 标签
+        if skip_badges:
+            if any(x in stripped for x in ["![", "<img", "<a href", "<p align", "<div", "</", "badge", "shield"]):
+                continue
+            if stripped.startswith("<") and ">" in stripped:
+                continue
+        
+        # 检测 What is / 项目介绍 部分
+        if stripped.startswith("#") and any(kw in stripped.lower() for kw in ["what is", "what's", "介绍", "about", "overview", "简介"]):
+            in_what_is = True
+            in_intro = False
+            in_features = False
+            skip_badges = False
+            continue
+        
+        # 检测 Features 部分
+        if stripped.startswith("#") and any(kw in stripped.lower() for kw in ["feature", "功能", "特性", "highlights", "亮点", "capability", "能力"]):
+            in_features = True
+            in_intro = False
+            in_what_is = False
+            skip_badges = False
+            continue
+        
+        # 检测其他标题（结束当前收集）
+        if stripped.startswith("#"):
+            if in_features and features_lines:
+                in_features = False
+            if in_what_is and what_is_lines:
+                in_what_is = False
+            # 第一个非徽章的标题后开始收集介绍
+            if not in_intro and not in_features and not in_what_is and not intro_lines:
+                in_intro = True
+                skip_badges = False
+            continue
+        
+        # 收集 What is 内容
+        if in_what_is:
+            if not stripped.startswith("["):  # 跳过纯链接行
+                what_is_lines.append(stripped)
+                if len(" ".join(what_is_lines)) > 600:
+                    in_what_is = False
+        
+        # 收集 Features 内容
+        if in_features:
+            if stripped.startswith(("-", "*", "•", "✅", "✓", "🔥", "⭐", "📌")) or (len(stripped) > 1 and stripped[0].isdigit() and stripped[1] in ".)"):
+                # 清理列表项前缀
+                clean_item = stripped.lstrip("-*•✅✓🔥⭐📌0123456789.) ")
+                if clean_item:
+                    features_lines.append(f"- {clean_item}")
+                if len(features_lines) >= 10:
+                    in_features = False
+            elif stripped and not stripped.startswith("#"):
+                # 非列表的描述文字
+                features_lines.append(stripped)
+        
+        # 收集介绍段落
+        if in_intro and not stripped.startswith("#"):
+            # 跳过纯链接行
+            if stripped.startswith("[") and stripped.endswith(")"):
+                continue
+            # 跳过短行（可能是按钮等）
+            if len(stripped) < 20 and ("[" in stripped or "<" in stripped):
+                continue
+            intro_lines.append(stripped)
+            if len(" ".join(intro_lines)) > 500:
+                in_intro = False
+    
+    # 组合摘要
+    result = []
+    
+    # 优先使用 What is 内容
+    if what_is_lines:
+        what_is_text = " ".join(what_is_lines)
+        what_is_text = " ".join(what_is_text.split())  # 清理多余空格
+        if len(what_is_text) > 800:
+            what_is_text = what_is_text[:800] + "..."
+        result.append(what_is_text)
+    elif intro_lines:
+        # 使用介绍段落
+        intro_text = " ".join(intro_lines)
+        intro_text = " ".join(intro_text.split())
+        if len(intro_text) > 800:
+            intro_text = intro_text[:800] + "..."
+        result.append(intro_text)
+    
+    # 添加特性列表
+    if features_lines:
+        if result:
+            result.append("")
+        result.append("**主要功能/特性**:")
+        for feat in features_lines[:8]:
+            result.append(feat)
+    
+    summary = "\n".join(result)
+    
+    # 限制总长度
+    if len(summary) > max_length:
+        summary = summary[:max_length] + "..."
+    
+    return summary
 
 
 def create_full_report(
