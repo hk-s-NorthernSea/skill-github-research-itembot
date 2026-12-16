@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "repo-radar": {
+      "command": "${workspaceFolder}/mcp/.venv/bin/python",
+      "args": ["-m", "repo_radar_mcp.server"],
+      "cwd": "${workspaceFolder}/mcp",
+      "env": {
+        "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
+      },
+      "disabled": false
+    }
+  }
+}

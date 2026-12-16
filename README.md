@@ -2,13 +2,91 @@
 
 > 帮助用户从 GitHub 海量开源项目中发现真正有应用价值的项目，判断其是否值得使用、集成、二次开发、借鉴或持续关注。
 
+## 🚀 快速开始
+
+### 1. 克隆仓库
+
+```bash
+git clone https://github.com/re0rs/skill-github-research.git
+cd skill-github-research
+```
+
+### 2. 安装 MCP Server
+
+**Windows (PowerShell):**
+```powershell
+cd mcp
+.\setup.ps1
+```
+
+**macOS / Linux:**
+```bash
+cd mcp
+chmod +x setup.sh
+./setup.sh
+```
+
+### 3. 配置 GitHub Token
+
+编辑 `mcp/.env` 文件，填入你的 GitHub Token：
+
+```
+GITHUB_TOKEN=ghp_your_token_here
+```
+
+> 获取 Token: https://github.com/settings/tokens（勾选 `public_repo` 权限即可）
+
+### 4. 配置 MCP
+
+将 MCP 配置添加到你的 Kiro 设置中：
+
+**Windows** - 复制 `mcp/mcp.json.example` 的内容到 `.kiro/settings/mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "repo-radar": {
+      "command": "${workspaceFolder}/mcp/.venv/Scripts/python.exe",
+      "args": ["-m", "repo_radar_mcp.server"],
+      "cwd": "${workspaceFolder}/mcp",
+      "env": {
+        "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+**macOS / Linux** - 使用 `mcp/mcp-unix.json.example`：
+
+```json
+{
+  "mcpServers": {
+    "repo-radar": {
+      "command": "${workspaceFolder}/mcp/.venv/bin/python",
+      "args": ["-m", "repo_radar_mcp.server"],
+      "cwd": "${workspaceFolder}/mcp",
+      "env": {
+        "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+### 5. 重启 Kiro
+
+重启后，MCP Server 会自动加载，你就可以开始使用了！
+
+---
+
 ## 核心特点
 
 - **应用价值导向**：以实际使用价值为核心，而非单纯的代码审计
 - **智能发现**：基于自然语言描述需求，自动搜索和筛选候选项目
 - **多维评估**：从活跃度、社区、成熟度、集成价值等多个维度评估项目
 - **结构化报告**：生成清晰的研究报告，包含推荐结论和行动建议
-- **轻量设计**：作为 Skill 被 AI Agent 调用，无需复杂的后台服务
+- **一键部署**：内置 Repo Radar MCP，无需额外安装依赖
 
 ## 使用方式
 
@@ -35,7 +113,7 @@
 3. **初步筛选** - 根据元数据进行快速筛选
 4. **深入分析** - 评估应用价值、技术成熟度、集成成本
 5. **横向比较** - 多维度对比，确定推荐顺序
-6. **生成报告** - 输出结构化的研究报告
+6. **生成报告** - 输出结构化的研究报告到 `reports/` 目录
 
 ## 评估维度
 
@@ -60,10 +138,20 @@
 ## 项目结构
 
 ```
-github-project-research/
+skill-github-research/
 ├── SKILL.md                    # Skill 定义文件
 ├── README.md                   # 本文件
 ├── LICENSE                     # MIT 许可证
+├── mcp/                        # 内置 MCP Server
+│   ├── setup.ps1               # Windows 安装脚本
+│   ├── setup.sh                # macOS/Linux 安装脚本
+│   ├── mcp.json.example        # MCP 配置模板 (Windows)
+│   ├── mcp-unix.json.example   # MCP 配置模板 (Unix)
+│   ├── .env.example            # 环境变量模板
+│   ├── pyproject.toml          # Python 项目配置
+│   ├── requirements.txt        # 依赖列表
+│   ├── server.py               # MCP 入口
+│   └── repo_radar_mcp/         # MCP 核心代码
 ├── .kiro/
 │   └── steering/
 │       └── github-research.md  # Agent 执行指导（核心）
@@ -73,11 +161,7 @@ github-project-research/
 └── reports/                    # 生成的报告存放目录
 ```
 
-## 技术依赖
-
-### 项目发现
-
-通过 MCP 调用 [Repo Radar MCP](https://github.com/javiermorron/repo-radar-mcp) 的工具：
+## MCP 工具说明
 
 | 工具 | 功能 |
 |------|------|
@@ -87,45 +171,15 @@ github-project-research/
 | `compare_repositories` | 比较多个仓库 |
 | `get_repository_readme` | 获取 README |
 
-### 评估方法论
+## 系统要求
 
-借鉴 [repo-audit](https://github.com/bunlongheng/repo-audit) 的评估框架：
-
-- 多镜头分析方法
-- 证据支撑的判断原则
-- 结构化报告格式
-
-## 配置要求
-
-### MCP 配置
-
-确保 Repo Radar MCP 已配置为 MCP 服务。在 `.kiro/settings/mcp.json` 中：
-
-```json
-{
-  "mcpServers": {
-    "repo-radar-mcp": {
-      "command": "python",
-      "args": ["path/to/repo-radar-mcp/server.py"],
-      "env": {
-        "GITHUB_TOKEN": "your_github_token"
-      }
-    }
-  }
-}
-```
-
-### GitHub Token
-
-Repo Radar MCP 需要 GitHub Token 以提高 API 请求限制：
-
-1. 访问 GitHub Settings → Developer settings → Personal access tokens
-2. 创建新 Token，授予 `public_repo` 读取权限
-3. 配置到 MCP 的环境变量中
+- Python 3.10+
+- GitHub Personal Access Token
+- Kiro IDE（或其他支持 MCP 的 AI Agent）
 
 ## 上游项目致谢
 
-本 Skill 整合了以下开源项目的能力，遵守各自的 MIT 许可证：
+本 Skill 内置了以下开源项目，遵守各自的 MIT 许可证：
 
 ### Repo Radar MCP
 
@@ -145,18 +199,22 @@ Repo Radar MCP 需要 GitHub Token 以提高 API 请求限制：
 
 MIT License
 
-Copyright (c) 2026
+## 常见问题
 
-基于以下开源项目：
-- Repo Radar MCP - Copyright (c) 2026 Javier Morrón
-- repo-audit - Copyright (c) 2026 Bunlong Heng
+### MCP Server 无法启动？
 
-## 限制与说明
+1. 确认 Python 3.10+ 已安装：`python --version`
+2. 确认安装脚本执行成功
+3. 确认 `.env` 文件中配置了 `GITHUB_TOKEN`
+4. 检查 MCP 配置路径是否正确
 
-1. **元数据分析为主**：当前版本主要基于 GitHub API 返回的元数据进行评估，深入的代码分析需要额外的 clone 和阅读
-2. **评分算法简化**：评分算法基于可量化的指标，部分主观判断需要人工确认
-3. **实时性限制**：数据来自 GitHub API，可能存在延迟
-4. **需要 MCP 环境**：依赖 Repo Radar MCP 作为数据源
+### GitHub API 返回 401？
+
+GitHub Token 无效或已过期，请重新生成。
+
+### 搜索结果太少？
+
+GitHub API 有速率限制。确保配置了 Token 可提高限额。
 
 ## 后续改进方向
 

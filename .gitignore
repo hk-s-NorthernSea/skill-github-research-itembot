@@ -34,3 +34,5 @@ gitignore/
 # Environment
 .env
 .env.local
+mcp/.env
+mcp/.venv/
