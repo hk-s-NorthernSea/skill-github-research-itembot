@@ -68,9 +68,40 @@ GITHUB_TOKEN=ghp_your_token_here
 
 > 💡 GitHub Token 已在 `mcp/.env` 中配置，MCP 启动时会自动读取，无需在此处重复配置。
 
-### 5. 重启 Kiro
+### 5. 重启 IDE
 
 重启后，MCP Server 会自动加载，你就可以开始使用了！
+
+---
+
+## 🔧 其他平台配置
+
+### Cursor
+
+1. 完成上述步骤 1-3（克隆、安装、配置 Token）
+2. 创建 `.cursor/mcp.json`（或全局配置），内容同上
+3. 将 `AGENT_GUIDE.md` 添加到 Cursor 的 Rules 或 Context
+
+### Claude Desktop
+
+1. 完成上述步骤 1-3
+2. 编辑配置文件（需要使用**绝对路径**）：
+   - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+   - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "repo-radar": {
+      "command": "/完整路径/skill-github-research/mcp/.venv/bin/python",
+      "args": ["-m", "repo_radar_mcp.server"],
+      "cwd": "/完整路径/skill-github-research/mcp"
+    }
+  }
+}
+```
+
+3. 将 `AGENT_GUIDE.md` 上传到 Project Knowledge
 
 ---
 
