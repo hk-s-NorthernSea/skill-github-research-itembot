@@ -12,14 +12,11 @@ description: 研究 GitHub 开源项目的应用价值，帮助发现、评估�
 
 **每次研究任务完成后，必须执行以下操作：**
 
-1. **必须生成报告文件** - 调用 `scripts/save_report.py` 保存 Markdown 报告到 `reports/` 目录
+1. **必须生成报告文件** - 将 Markdown 报告保存到 `reports/` 目录（使用文件写入工具）
 2. **必须告知用户报告路径** - 明确告知用户报告文件保存位置
-3. **必须进行深度分析** - 对筛选出的候选项目使用 GitHub API 远程分析（无需 clone）
+3. **必须进行深度分析** - 对筛选出的候选项目获取 README 并提炼价值
 
-```bash
-# 报告生成命令示例
-python scripts/save_report.py --topic "研究主题" --output reports/YYYY-MM-DD-topic.md
-```
+**文件命名规范**：`reports/YYYY-MM-DD-主题.md`
 
 **禁止行为：**
 - ❌ 仅在聊天中输出报告内容而不保存文件
@@ -145,14 +142,7 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
 **许可证**：⚠️ Fair-code，商业使用需注意条款
 ```
 
-#### 辅助脚本（可选）
-
-如需获取更多技术元数据，可调用：
-```bash
-python scripts/github_api.py owner/repo
-```
-
-但技术元数据（CI配置、Docker端口等）**不是报告重点**，价值提炼才是。
+**注意**：技术元数据（CI配置、Docker端口等）**不是报告重点**，价值提炼才是。
 
 ### 阶段五：横向比较与推荐
 
@@ -185,18 +175,9 @@ python scripts/github_api.py owner/repo
 报告生成步骤：
 
 1. **准备报告数据** - 整理所有分析结果
-2. **调用保存脚本** - 执行 `python scripts/save_report.py`
-3. **确认文件生成** - 检查 `reports/` 目录下是否有新文件
+2. **生成 Markdown** - 按照下方报告结构组织内容
+3. **保存文件** - 使用文件写入工具保存到 `reports/YYYY-MM-DD-主题.md`
 4. **告知用户** - 明确告知报告文件路径
-
-```bash
-# 完整的报告保存命令
-python scripts/save_report.py \
-  --topic "研究主题" \
-  --purpose "研究目的" \
-  --repos "owner1/repo1,owner2/repo2" \
-  --output reports/$(date +%Y-%m-%d)-topic.md
-```
 
 报告内容结构：
 
@@ -249,17 +230,6 @@ python scripts/save_report.py \
 4. **证据支撑**：重要结论必须有实际证据
 5. **诚实标注**：不确定的内容明确标注
 6. **结论明确**：给出可执行的决策建议
-
-## 可用脚本
-
-Skill 提供以下脚本工具：
-
-| 脚本 | 功能 |
-|------|------|
-| `scripts/github_api.py` | GitHub API 远程分析（无需 clone） |
-| `scripts/evaluate_projects.py` | 项目评估和评分 |
-| `scripts/generate_report.py` | 生成 Markdown 报告内容 |
-| `scripts/save_report.py` | 保存报告到文件 |
 
 ## 参考文档
 

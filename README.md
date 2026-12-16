@@ -64,18 +64,13 @@ github-project-research/
 ├── SKILL.md                    # Skill 定义文件
 ├── README.md                   # 本文件
 ├── LICENSE                     # MIT 许可证
+├── .kiro/
+│   └── steering/
+│       └── github-research.md  # Agent 执行指导（核心）
 ├── references/                 # 参考文档
 │   ├── application-value.md    # 应用价值评估指南
 │   └── evaluation-dimensions.md # 评估维度详解
-├── scripts/                    # 核心脚本
-│   ├── evaluate_projects.py    # 项目评估逻辑
-│   └── generate_report.py      # 报告生成逻辑
-├── templates/                  # 报告模板
-│   └── research-report.md      # Markdown 报告模板
-├── reports/                    # 生成的报告存放目录
-└── upstream/                   # 上游项目引用
-    ├── repo-radar-mcp/         # 项目发现能力来源
-    └── repo-audit/             # 评估方法论参考
+└── reports/                    # 生成的报告存放目录
 ```
 
 ## 技术依赖
