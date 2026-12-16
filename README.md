@@ -38,41 +38,35 @@ GITHUB_TOKEN=ghp_your_token_here
 
 ### 4. 配置 MCP
 
-将 MCP 配置添加到你的 Kiro 设置中：
+将 MCP 配置添加到 `.kiro/settings/mcp.json`（如果文件不存在则创建）：
 
-**Windows** - 复制 `mcp/mcp.json.example` 的内容到 `.kiro/settings/mcp.json`：
-
+**Windows:**
 ```json
 {
   "mcpServers": {
     "repo-radar": {
       "command": "${workspaceFolder}/mcp/.venv/Scripts/python.exe",
       "args": ["-m", "repo_radar_mcp.server"],
-      "cwd": "${workspaceFolder}/mcp",
-      "env": {
-        "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
-      }
+      "cwd": "${workspaceFolder}/mcp"
     }
   }
 }
 ```
 
-**macOS / Linux** - 使用 `mcp/mcp-unix.json.example`：
-
+**macOS / Linux:**
 ```json
 {
   "mcpServers": {
     "repo-radar": {
       "command": "${workspaceFolder}/mcp/.venv/bin/python",
       "args": ["-m", "repo_radar_mcp.server"],
-      "cwd": "${workspaceFolder}/mcp",
-      "env": {
-        "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
-      }
+      "cwd": "${workspaceFolder}/mcp"
     }
   }
 }
 ```
+
+> 💡 GitHub Token 已在 `mcp/.env` 中配置，MCP 启动时会自动读取，无需在此处重复配置。
 
 ### 5. 重启 Kiro
 
