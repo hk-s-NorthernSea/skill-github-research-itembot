@@ -139,15 +139,69 @@ def generate_candidate_section(
     if evaluation.get("has_deep_analysis"):
         deep_summary = evaluation.get("deep_analysis_summary", [])
         recommendations = evaluation.get("recommendations", [])
+        package_info = evaluation.get("package_info", {})
+        ci_info = evaluation.get("ci_info", {})
+        docker_info = evaluation.get("docker_info", {})
         
-        if deep_summary or recommendations:
+        # 技术栈详情
+        if deep_summary or package_info or ci_info.get("has_ci"):
             lines.append("#### 🔍 深度分析")
             lines.append("")
             
-            if deep_summary:
-                for item in deep_summary[:4]:
+            # 包信息
+            if package_info.get("name") or package_info.get("version"):
+                pkg_line = []
+                if package_info.get("name"):
+                    pkg_line.append(f"**{package_info['name']}**")
+                if package_info.get("version"):
+                    pkg_line.append(f"v{package_info['version']}")
+                lines.append(f"📦 {' '.join(pkg_line)}")
+                lines.append("")
+            
+            # 依赖信息
+            if package_info.get("dependencies"):
+                deps = package_info["dependencies"][:10]
+                lines.append(f"**生产依赖** ({len(package_info['dependencies'])}个): `{'`, `'.join(deps)}`{'...' if len(package_info['dependencies']) > 10 else ''}")
+                lines.append("")
+            
+            if package_info.get("dev_dependencies"):
+                dev_deps = package_info["dev_dependencies"][:8]
+                lines.append(f"**开发依赖**: `{'`, `'.join(dev_deps)}`{'...' if len(package_info['dev_dependencies']) > 8 else ''}")
+                lines.append("")
+            
+            # Scripts
+            if package_info.get("scripts"):
+                scripts = package_info["scripts"]
+                script_items = []
+                for name in ["start", "dev", "build", "test", "lint"]:
+                    if name in scripts:
+                        script_items.append(f"`{name}`")
+                if script_items:
+                    lines.append(f"**可用命令**: {', '.join(script_items)}")
+                    lines.append("")
+            
+            # CI/CD 信息
+            if ci_info.get("has_ci"):
+                ci_line = f"**CI/CD**: {ci_info.get('platform', 'Unknown')}"
+                if ci_info.get("jobs"):
+                    ci_line += f" (jobs: {', '.join(ci_info['jobs'][:3])})"
+                lines.append(ci_line)
+                lines.append("")
+            
+            # Docker 信息
+            if docker_info.get("has_dockerfile"):
+                docker_line = f"**容器化**: {docker_info.get('base_image', 'Dockerfile')}"
+                if docker_info.get("exposed_ports"):
+                    docker_line += f" (端口: {', '.join(docker_info['exposed_ports'])})"
+                lines.append(docker_line)
+                lines.append("")
+            
+            # 其他摘要信息
+            for item in deep_summary[:4]:
+                if not any(x in item for x in ["主要语言", "框架", "版本", "包名", "依赖", "CI/CD", "容器"]):
                     lines.append(f"- {item}")
             
+            # 改进建议
             if recommendations:
                 lines.append("")
                 lines.append("**改进建议**:")

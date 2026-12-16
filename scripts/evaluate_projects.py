@@ -440,6 +440,10 @@ def evaluate_project(
         result["scores"]["maintenance"] = maintenance_score
         result["deep_analysis_summary"] = deep_analysis.get("analysis_summary", [])
         result["recommendations"] = deep_analysis.get("recommendations", [])
+        result["package_info"] = deep_analysis.get("package_info", {})
+        result["ci_info"] = deep_analysis.get("ci_info", {})
+        result["docker_info"] = deep_analysis.get("docker_info", {})
+        result["key_files_read"] = deep_analysis.get("key_files_read", [])
     
     return result
 

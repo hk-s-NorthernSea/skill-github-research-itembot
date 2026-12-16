@@ -175,6 +175,405 @@ def get_releases(owner: str, repo: str, per_page: int = 10) -> Optional[list[dic
     return _make_request(url)
 
 
+# ============== 智能文件读取 ==============
+
+# 关键文件模式配置：按优先级和类别组织
+KEY_FILE_PATTERNS = {
+    # 项目配置文件（高优先级）
+    "config": {
+        "patterns": [
+            "package.json",
+            "pyproject.toml", 
+            "setup.py",
+            "Cargo.toml",
+            "go.mod",
+            "pom.xml",
+            "build.gradle",
+            "composer.json",
+            "Gemfile",
+        ],
+        "max_files": 2,
+        "max_size": 50000,  # 50KB
+    },
+    # 文档文件
+    "docs": {
+        "patterns": [
+            "README.md",
+            "readme.md",
+            "README.rst",
+            "CONTRIBUTING.md",
+            "CHANGELOG.md",
+            "docs/README.md",
+        ],
+        "max_files": 2,
+        "max_size": 100000,  # 100KB
+    },
+    # 部署/容器配置
+    "deploy": {
+        "patterns": [
+            "Dockerfile",
+            "docker-compose.yml",
+            "docker-compose.yaml",
+            "fly.toml",
+            "vercel.json",
+            "netlify.toml",
+            "railway.json",
+            "render.yaml",
+        ],
+        "max_files": 2,
+        "max_size": 20000,
+    },
+    # CI/CD 配置
+    "ci": {
+        "patterns": [
+            ".github/workflows/ci.yml",
+            ".github/workflows/ci.yaml",
+            ".github/workflows/main.yml",
+            ".github/workflows/build.yml",
+            ".github/workflows/test.yml",
+            ".gitlab-ci.yml",
+            ".travis.yml",
+            "Jenkinsfile",
+            ".circleci/config.yml",
+        ],
+        "max_files": 1,
+        "max_size": 30000,
+    },
+    # 入口文件
+    "entry": {
+        "patterns": [
+            "src/index.ts",
+            "src/index.js",
+            "src/main.ts",
+            "src/main.js",
+            "src/app.ts",
+            "src/app.js",
+            "index.ts",
+            "index.js",
+            "main.py",
+            "app.py",
+            "main.go",
+            "cmd/main.go",
+            "src/main.rs",
+            "lib/main.dart",
+        ],
+        "max_files": 1,
+        "max_size": 30000,
+    },
+    # 类型定义/接口
+    "types": {
+        "patterns": [
+            "types/index.ts",
+            "src/types/index.ts",
+            "src/types.ts",
+            "types.d.ts",
+            "index.d.ts",
+        ],
+        "max_files": 1,
+        "max_size": 20000,
+    },
+}
+
+
+def select_key_files_from_tree(tree: list[dict]) -> dict[str, list[str]]:
+    """
+    从文件树中智能选择要读取的关键文件
+    
+    Args:
+        tree: GitHub API 返回的文件树
+    
+    Returns:
+        按类别组织的文件路径字典
+    """
+    # 构建文件路径集合（只要 blob 类型）
+    file_paths = {item["path"] for item in tree if item.get("type") == "blob"}
+    
+    selected = {}
+    
+    for category, config in KEY_FILE_PATTERNS.items():
+        patterns = config["patterns"]
+        max_files = config["max_files"]
+        
+        found = []
+        for pattern in patterns:
+            # 精确匹配
+            if pattern in file_paths:
+                found.append(pattern)
+            else:
+                # 模糊匹配（支持子目录）
+                for path in file_paths:
+                    if path.endswith(f"/{pattern}") or path == pattern:
+                        found.append(path)
+            
+            if len(found) >= max_files:
+                break
+        
+        if found:
+            selected[category] = found[:max_files]
+    
+    # 动态发现：如果没找到标准入口，尝试找其他可能的入口
+    if "entry" not in selected:
+        # 查找 src 目录下的主要文件
+        for path in file_paths:
+            if path.startswith("src/") and path.count("/") == 1:
+                ext = path.rsplit(".", 1)[-1] if "." in path else ""
+                if ext in ("ts", "js", "py", "go", "rs"):
+                    selected.setdefault("entry", []).append(path)
+                    if len(selected.get("entry", [])) >= 1:
+                        break
+    
+    # 动态发现 CI 文件
+    if "ci" not in selected:
+        for path in file_paths:
+            if path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml")):
+                selected.setdefault("ci", []).append(path)
+                if len(selected.get("ci", [])) >= 1:
+                    break
+    
+    return selected
+
+
+def read_key_files(owner: str, repo: str, tree: list[dict]) -> dict[str, dict[str, Any]]:
+    """
+    读取关键文件内容并解析
+    
+    Returns:
+        {
+            "config": {"path": "package.json", "content": "...", "parsed": {...}},
+            "docs": {"path": "README.md", "content": "..."},
+            ...
+        }
+    """
+    selected = select_key_files_from_tree(tree)
+    results = {}
+    
+    for category, paths in selected.items():
+        config = KEY_FILE_PATTERNS.get(category, {})
+        max_size = config.get("max_size", 50000)
+        
+        for path in paths:
+            content = get_file_content(owner, repo, path)
+            if not content:
+                continue
+            
+            # 检查大小限制
+            if len(content) > max_size:
+                content = content[:max_size] + "\n... (truncated)"
+            
+            result = {
+                "path": path,
+                "content": content,
+                "size": len(content),
+            }
+            
+            # 尝试解析 JSON 配置文件
+            if path.endswith(".json"):
+                try:
+                    result["parsed"] = json.loads(content)
+                except json.JSONDecodeError:
+                    pass
+            
+            results[category] = result
+            break  # 每个类别只取第一个成功读取的
+    
+    return results
+
+
+def extract_package_info(key_files: dict[str, dict]) -> dict[str, Any]:
+    """
+    从配置文件中提取包信息
+    """
+    info = {
+        "name": None,
+        "version": None,
+        "description": None,
+        "dependencies": [],
+        "dev_dependencies": [],
+        "scripts": {},
+        "engines": {},
+        "keywords": [],
+    }
+    
+    config = key_files.get("config", {})
+    parsed = config.get("parsed", {})
+    content = config.get("content", "")
+    path = config.get("path", "")
+    
+    if path == "package.json" and parsed:
+        info["name"] = parsed.get("name")
+        info["version"] = parsed.get("version")
+        info["description"] = parsed.get("description")
+        info["keywords"] = parsed.get("keywords", [])
+        info["engines"] = parsed.get("engines", {})
+        info["scripts"] = parsed.get("scripts", {})
+        
+        # 提取依赖（只取名称，不要版本号太长）
+        deps = parsed.get("dependencies", {})
+        info["dependencies"] = list(deps.keys())[:20]  # 限制数量
+        
+        dev_deps = parsed.get("devDependencies", {})
+        info["dev_dependencies"] = list(dev_deps.keys())[:15]
+    
+    elif path == "pyproject.toml" and content:
+        # 简单解析 pyproject.toml
+        import re
+        
+        name_match = re.search(r'name\s*=\s*"([^"]+)"', content)
+        if name_match:
+            info["name"] = name_match.group(1)
+        
+        version_match = re.search(r'version\s*=\s*"([^"]+)"', content)
+        if version_match:
+            info["version"] = version_match.group(1)
+        
+        desc_match = re.search(r'description\s*=\s*"([^"]+)"', content)
+        if desc_match:
+            info["description"] = desc_match.group(1)
+        
+        # 提取依赖
+        deps_section = re.search(r'\[project\.dependencies\](.*?)(?=\[|\Z)', content, re.DOTALL)
+        if deps_section:
+            dep_lines = deps_section.group(1).strip().split("\n")
+            for line in dep_lines:
+                line = line.strip().strip('"').strip("'")
+                if line and not line.startswith("#"):
+                    # 提取包名（去掉版本约束）
+                    pkg_name = re.split(r'[<>=!~\[]', line)[0].strip()
+                    if pkg_name:
+                        info["dependencies"].append(pkg_name)
+    
+    elif path == "go.mod" and content:
+        import re
+        
+        module_match = re.search(r'^module\s+(\S+)', content, re.MULTILINE)
+        if module_match:
+            info["name"] = module_match.group(1)
+        
+        go_version_match = re.search(r'^go\s+(\S+)', content, re.MULTILINE)
+        if go_version_match:
+            info["engines"]["go"] = go_version_match.group(1)
+        
+        # 提取 require 的依赖
+        require_section = re.search(r'require\s*\((.*?)\)', content, re.DOTALL)
+        if require_section:
+            for line in require_section.group(1).split("\n"):
+                line = line.strip()
+                if line and not line.startswith("//"):
+                    parts = line.split()
+                    if parts:
+                        info["dependencies"].append(parts[0])
+    
+    return info
+
+
+def analyze_ci_config(key_files: dict[str, dict]) -> dict[str, Any]:
+    """
+    分析 CI/CD 配置
+    """
+    ci_info = {
+        "platform": None,
+        "has_ci": False,
+        "triggers": [],
+        "jobs": [],
+        "test_command": None,
+        "build_command": None,
+    }
+    
+    ci_file = key_files.get("ci", {})
+    content = ci_file.get("content", "")
+    path = ci_file.get("path", "")
+    
+    if not content:
+        return ci_info
+    
+    ci_info["has_ci"] = True
+    
+    # 判断 CI 平台
+    if ".github/workflows" in path:
+        ci_info["platform"] = "GitHub Actions"
+    elif "gitlab-ci" in path:
+        ci_info["platform"] = "GitLab CI"
+    elif "travis" in path:
+        ci_info["platform"] = "Travis CI"
+    elif "circleci" in path:
+        ci_info["platform"] = "CircleCI"
+    elif "Jenkinsfile" in path:
+        ci_info["platform"] = "Jenkins"
+    
+    # 简单解析（不用 yaml 库）
+    import re
+    
+    # 查找触发器
+    on_match = re.search(r'^on:\s*\n((?:\s+.+\n)*)', content, re.MULTILINE)
+    if on_match:
+        triggers_text = on_match.group(1)
+        if "push" in triggers_text:
+            ci_info["triggers"].append("push")
+        if "pull_request" in triggers_text:
+            ci_info["triggers"].append("pull_request")
+        if "schedule" in triggers_text:
+            ci_info["triggers"].append("schedule")
+    
+    # 查找 jobs
+    jobs = re.findall(r'^\s{2}(\w+):\s*$', content, re.MULTILINE)
+    ci_info["jobs"] = jobs[:5]
+    
+    # 查找测试命令
+    if "npm test" in content or "yarn test" in content:
+        ci_info["test_command"] = "npm test"
+    elif "pytest" in content:
+        ci_info["test_command"] = "pytest"
+    elif "go test" in content:
+        ci_info["test_command"] = "go test"
+    
+    # 查找构建命令
+    if "npm run build" in content or "yarn build" in content:
+        ci_info["build_command"] = "npm run build"
+    elif "docker build" in content:
+        ci_info["build_command"] = "docker build"
+    
+    return ci_info
+
+
+def analyze_dockerfile(key_files: dict[str, dict]) -> dict[str, Any]:
+    """
+    分析 Dockerfile
+    """
+    docker_info = {
+        "has_dockerfile": False,
+        "base_image": None,
+        "stages": [],
+        "exposed_ports": [],
+        "has_healthcheck": False,
+    }
+    
+    deploy_file = key_files.get("deploy", {})
+    content = deploy_file.get("content", "")
+    path = deploy_file.get("path", "")
+    
+    if not content or "Dockerfile" not in path:
+        return docker_info
+    
+    docker_info["has_dockerfile"] = True
+    
+    import re
+    
+    # 提取基础镜像
+    from_matches = re.findall(r'^FROM\s+(\S+)', content, re.MULTILINE | re.IGNORECASE)
+    if from_matches:
+        docker_info["base_image"] = from_matches[0]
+        docker_info["stages"] = from_matches
+    
+    # 提取暴露的端口
+    expose_matches = re.findall(r'^EXPOSE\s+(\d+)', content, re.MULTILINE | re.IGNORECASE)
+    docker_info["exposed_ports"] = expose_matches
+    
+    # 检查健康检查
+    docker_info["has_healthcheck"] = "HEALTHCHECK" in content.upper()
+    
+    return docker_info
+
+
 # ============== 深度分析功能 ==============
 
 def analyze_project_structure(owner: str, repo: str) -> dict[str, Any]:
@@ -607,33 +1006,93 @@ def perform_deep_analysis(owner: str, repo: str) -> dict[str, Any]:
         "code_quality": {},
         "maintenance": {},
         "documentation": {},
+        "package_info": {},
+        "ci_info": {},
+        "docker_info": {},
+        "key_files_read": [],
         "overall_score": 0,
         "analysis_summary": [],
         "warnings": [],
         "recommendations": [],
     }
     
-    # 1. 分析项目结构
-    structure = analyze_project_structure(owner, repo)
-    result["structure"] = structure
-    
-    if not structure.get("file_stats", {}).get("total"):
+    # 1. 获取文件树
+    tree = get_file_tree(owner, repo)
+    if not tree:
         result["warnings"].append("无法获取仓库文件信息，分析可能不完整")
         return result
     
-    # 2. 分析代码质量
+    # 2. 智能选择并读取关键文件
+    key_files = read_key_files(owner, repo, tree)
+    result["key_files_read"] = list(key_files.keys())
+    
+    # 3. 分析项目结构
+    structure = analyze_project_structure(owner, repo)
+    result["structure"] = structure
+    
+    # 4. 提取包信息
+    if key_files:
+        package_info = extract_package_info(key_files)
+        result["package_info"] = package_info
+        
+        # 添加到分析摘要
+        if package_info.get("name"):
+            result["analysis_summary"].append(f"包名: {package_info['name']}")
+        if package_info.get("version"):
+            result["analysis_summary"].append(f"版本: {package_info['version']}")
+        if package_info.get("dependencies"):
+            dep_count = len(package_info["dependencies"])
+            result["analysis_summary"].append(f"依赖: {dep_count} 个生产依赖")
+        if package_info.get("scripts"):
+            scripts = list(package_info["scripts"].keys())[:5]
+            result["analysis_summary"].append(f"Scripts: {', '.join(scripts)}")
+    
+    # 5. 分析 CI/CD 配置
+    ci_info = analyze_ci_config(key_files)
+    result["ci_info"] = ci_info
+    if ci_info.get("has_ci"):
+        result["analysis_summary"].append(f"CI/CD: {ci_info.get('platform', 'Unknown')}")
+        if ci_info.get("test_command"):
+            result["analysis_summary"].append(f"测试命令: {ci_info['test_command']}")
+    
+    # 6. 分析 Docker 配置
+    docker_info = analyze_dockerfile(key_files)
+    result["docker_info"] = docker_info
+    if docker_info.get("has_dockerfile"):
+        result["analysis_summary"].append(f"容器化: {docker_info.get('base_image', 'Dockerfile')}")
+        if docker_info.get("exposed_ports"):
+            result["analysis_summary"].append(f"端口: {', '.join(docker_info['exposed_ports'])}")
+    
+    # 7. 分析代码质量
     code_quality = analyze_code_quality(owner, repo, structure)
     result["code_quality"] = code_quality
     
-    # 3. 分析维护状态
+    # 更新代码质量评分（基于 CI 信息）
+    if ci_info.get("has_ci") and not code_quality.get("has_ci"):
+        code_quality["has_ci"] = True
+        code_quality["quality_score"] = min(100, code_quality.get("quality_score", 0) + 15)
+        code_quality["quality_notes"].append(f"✓ 有 CI/CD ({ci_info.get('platform')})")
+    
+    # 8. 分析维护状态
     maintenance = analyze_maintenance_status(owner, repo)
     result["maintenance"] = maintenance
     
-    # 4. 分析文档
+    # 9. 分析文档
     documentation = analyze_documentation(owner, repo, structure)
     result["documentation"] = documentation
     
-    # 5. 计算综合评分
+    # 10. 添加关键文件信息到摘要
+    tech = structure.get("tech_indicators", {})
+    if tech.get("languages"):
+        result["analysis_summary"].insert(0, f"主要语言: {', '.join(tech['languages'][:3])}")
+    if tech.get("frameworks"):
+        result["analysis_summary"].insert(1, f"框架/工具: {', '.join(tech['frameworks'][:3])}")
+    if maintenance.get("commit_frequency"):
+        result["analysis_summary"].append(f"活跃度: {maintenance['commit_frequency']}")
+    if documentation.get("readme_quality"):
+        result["analysis_summary"].append(f"文档质量: {documentation['readme_quality']}")
+    
+    # 11. 计算综合评分
     scores = {
         "code_quality": code_quality.get("quality_score", 0),
         "maintenance": maintenance.get("maintenance_score", 0),
@@ -644,26 +1103,11 @@ def perform_deep_analysis(owner: str, repo: str) -> dict[str, Any]:
     weights = {"code_quality": 0.35, "maintenance": 0.35, "documentation": 0.30}
     result["overall_score"] = sum(scores[k] * weights[k] for k in weights)
     
-    # 6. 生成分析摘要
-    tech = structure.get("tech_indicators", {})
-    
-    if tech.get("languages"):
-        result["analysis_summary"].append(f"主要语言: {', '.join(tech['languages'][:3])}")
-    
-    if tech.get("frameworks"):
-        result["analysis_summary"].append(f"框架/工具: {', '.join(tech['frameworks'][:3])}")
-    
-    if maintenance.get("commit_frequency"):
-        result["analysis_summary"].append(f"活跃度: {maintenance['commit_frequency']}")
-    
-    if documentation.get("readme_quality"):
-        result["analysis_summary"].append(f"文档质量: {documentation['readme_quality']}")
-    
-    # 7. 生成建议
+    # 12. 生成建议
     if not code_quality.get("has_tests"):
         result["recommendations"].append("建议: 添加测试代码以提高可靠性")
     
-    if not code_quality.get("has_ci"):
+    if not ci_info.get("has_ci"):
         result["recommendations"].append("建议: 添加 CI/CD 以自动化质量检查")
     
     if documentation.get("readme_quality") in ["minimal", "unknown"]:
@@ -671,6 +1115,9 @@ def perform_deep_analysis(owner: str, repo: str) -> dict[str, Any]:
     
     if maintenance.get("commit_frequency") in ["low", "inactive"]:
         result["warnings"].append("⚠ 项目维护活跃度较低")
+    
+    if not docker_info.get("has_dockerfile") and structure.get("tech_indicators", {}).get("package_managers"):
+        result["recommendations"].append("建议: 添加 Dockerfile 便于部署")
     
     return result
 
