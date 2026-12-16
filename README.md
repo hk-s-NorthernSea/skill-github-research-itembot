@@ -103,6 +103,29 @@ GITHUB_TOKEN=ghp_your_token_here
 
 3. 将 `AGENT_GUIDE.md` 上传到 Project Knowledge
 
+### OpenAI Codex CLI
+
+1. 完成上述步骤 1-3
+2. 使用命令添加 MCP Server：
+
+**macOS / Linux:**
+```bash
+codex mcp add repo-radar -- /完整路径/skill-github-research/mcp/.venv/bin/python -m repo_radar_mcp.server
+```
+
+**Windows:**
+```powershell
+codex mcp add repo-radar -- /完整路径/skill-github-research/mcp/.venv/Scripts/python.exe -m repo_radar_mcp.server
+```
+
+3. 验证配置：
+```bash
+codex mcp list
+```
+
+4. 在 Codex 中输入 `/mcp` 确认连接成功
+5. 参考 `AGENT_GUIDE.md` 了解如何使用
+
 ---
 
 ## 核心特点
