@@ -28,6 +28,7 @@ upstream/
 .kiro/hooks/
 .kiro/settings/
 .kiro/agents/
+.kiro/docs/
 # .kiro/steering/ is tracked - it's part of the Skill
 
 # Environment

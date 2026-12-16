@@ -260,7 +260,6 @@ Skill 提供以下脚本工具：
 ## 参考文档
 
 详细的评估指南请参考：
-- #[[file:.kiro/docs/正面例子.md]] - 高质量报告示例（必读）
 - #[[file:references/application-value.md]] - 应用价值评估指南
 - #[[file:references/evaluation-dimensions.md]] - 评估维度详解
 - #[[file:references/usage-examples.md]] - 使用示例
