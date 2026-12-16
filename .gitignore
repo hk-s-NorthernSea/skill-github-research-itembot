@@ -22,7 +22,7 @@ Thumbs.db
 # Project specific
 reports/*.md
 reports/*.html
-upstream/
+gitignore/
 
 # Kiro (keep steering for Skill distribution)
 .kiro/hooks/
