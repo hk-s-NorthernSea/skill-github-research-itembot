@@ -50,10 +50,15 @@ user-invocable: true
 - 许可证风险提醒
 - 横向对比和推荐排序
 
+## Agent 执行指南
+
+- **Kiro**：自动加载 `.kiro/steering/github-research.md`
+- **Cursor / Claude Desktop / Codex**：参考 `AGENT_GUIDE.md`
+
 ## 技术依赖
 
-- **Repo Radar MCP**：项目搜索、分析、比较
-- 需要配置 MCP Server：`mcp_repo_radar`
+- **Repo Radar MCP**：项目搜索、分析、比较（已内置在 `mcp/` 目录）
+- 安装说明见 `README.md`
 
 ## 上游项目
 
