@@ -36,3 +36,4 @@ gitignore/
 .env.local
 mcp/.env
 mcp/.venv/
+mcp/*.egg-info/

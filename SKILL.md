@@ -53,7 +53,7 @@ user-invocable: true
 ## Agent 执行指南
 
 - **Kiro**：自动加载 `.kiro/steering/github-research.md`
-- **Cursor / Claude Desktop / Codex**：参考 `AGENT_GUIDE.md`
+- **Cursor / Claude Desktop / Codex / 其他通用agent**：参考 `AGENT_GUIDE.md`
 
 ## 技术依赖
 
