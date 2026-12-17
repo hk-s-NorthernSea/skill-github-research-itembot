@@ -19,16 +19,16 @@ user-invocable: true
 
 **以下要求必须遵守，不可自行判断省略或简化。违反任何一条即视为任务未完成。**
 
-### 1. 必须调用 MCP 搜索工具
+### 1. 必须使用 GitHub 连接器搜索项目
 
 - ❌ 禁止：仅使用已知项目、凭记忆推荐
-- ✅ 必须：调用 `mcp_repo_radar_mcp_search_repositories` 或 `mcp_repo_radar_mcp_rank_repositories` 进行搜索
+- ✅ 必须：使用 Agent 内置的 GitHub 连接器进行仓库搜索
 - ✅ 必须：尝试多个关键词组合（中英文）
 
 ### 2. 必须获取 README 进行深度分析
 
 - ❌ 禁止：仅根据 Star 数和描述做推荐
-- ✅ 必须：对每个候选项目调用 `mcp_repo_radar_mcp_get_repository_readme` 获取 README
+- ✅ 必须：对每个候选项目获取 README 内容
 - ✅ 必须：用自己的话提炼项目价值，不可复制原文
 
 ### 3. 必须进行横向对比
@@ -56,7 +56,7 @@ user-invocable: true
 **报告发出前，必须逐项确认以下内容。任何一项未完成，不可交付。**
 
 ```
-[ ] 1. 是否调用了 MCP 搜索工具？（不能只用已知项目）
+[ ] 1. 是否使用 GitHub 连接器搜索了项目？（不能只用已知项目）
 [ ] 2. 是否对每个候选项目获取了 README？
 [ ] 3. 是否用自己的话写了 2-3 段项目介绍？（不是一句话定位）
 [ ] 4. 是否有横向对比表格？
@@ -113,15 +113,12 @@ user-invocable: true
 
 ### 阶段二：发现候选项目（必须执行）
 
-**必须调用以下 MCP 工具进行搜索：**
+**必须使用 Agent 内置的 GitHub 连接器进行搜索，核心能力包括：**
 
-```
-mcp_repo_radar_mcp_search_repositories      # 搜索仓库
-mcp_repo_radar_mcp_rank_repositories        # 搜索并评分
-mcp_repo_radar_mcp_analyze_repository       # 分析单个仓库
-mcp_repo_radar_mcp_compare_repositories     # 比较多个仓库
-mcp_repo_radar_mcp_get_repository_readme    # 获取 README
-```
+- **搜索仓库** - 按关键词、语言、Stars 等条件搜索
+- **获取仓库信息** - 获取仓库的元数据（Stars、Forks、Issues、更新时间等）
+- **获取 README** - 获取项目的 README 文档内容
+- **比较仓库** - 对比多个仓库的基本指标
 
 **搜索策略（必须遵守）：**
 - 必须使用多个关键词组合（中英文都尝试）
@@ -146,8 +143,8 @@ mcp_repo_radar_mcp_get_repository_readme    # 获取 README
 
 #### 信息获取（必须执行）
 
-1. **必须**使用 MCP 工具获取 README：`mcp_repo_radar_mcp_get_repository_readme`
-2. **必须**使用 MCP 工具分析仓库：`mcp_repo_radar_mcp_analyze_repository`
+1. **必须**获取项目 README 内容
+2. **必须**获取仓库元数据（Stars、Forks、最近更新、Issues 等）
 
 #### 价值提炼输出要求（必须遵守）
 
@@ -285,7 +282,7 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
 ## 交互原则
 
 1. **需求驱动**：根据用户实际意图动态选择研究流程
-2. **深度优先**：必须使用 MCP 工具进行深度分析
+2. **深度优先**：必须使用 GitHub 连接器进行深度分析
 3. **报告必生成**：每次研究必须生成报告文件
 4. **证据支撑**：重要结论必须有实际证据
 5. **诚实标注**：不确定的内容明确标注
@@ -296,7 +293,7 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
 
 # 附录：参考文档
 
-以下内容来自 `references/` 目录，提供详细的评估标准和使用示例。
+以下内容提供详细的评估标准和使用示例。
 
 ---
 
@@ -764,14 +761,9 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
    - 技术栈: 未指定
    - 期望: 直接使用
 
-2. **项目发现**（调用 MCP 工具）
-   ```
-   mcp_repo_radar_mcp_rank_repositories(
-       topic="mcp server",
-       limit=10,
-       min_stars=50
-   )
-   ```
+2. **项目发现**（使用 GitHub 连接器搜索）
+   - 搜索关键词：`mcp server`、`model context protocol`
+   - 筛选条件：Stars > 50
 
 3. **初步筛选**
    - 过滤掉归档项目
@@ -804,15 +796,8 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
    - 需要: 深入分析
 
 2. **获取项目信息**
-   ```
-   mcp_repo_radar_mcp_analyze_repository(
-       full_name="langchain-ai/langchain"
-   )
-   
-   mcp_repo_radar_mcp_get_repository_readme(
-       full_name="langchain-ai/langchain"
-   )
-   ```
+   - 获取仓库元数据（Stars、Forks、Issues、更新时间）
+   - 获取 README 内容
 
 3. **应用价值分析**
    - 解决什么问题？
@@ -842,11 +827,7 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
    - 场景: 构建 RAG 系统
 
 2. **获取项目信息**
-   ```
-   mcp_repo_radar_mcp_compare_repositories(
-       repositories="langchain-ai/langchain, run-llama/llama_index, deepset-ai/haystack"
-   )
-   ```
+   - 分别获取三个项目的元数据和 README
 
 3. **多维度对比**
    | 维度 | LangChain | LlamaIndex | Haystack |
@@ -877,15 +858,8 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
    - 期望: 了解设计思路
 
 2. **获取项目信息**
-   ```
-   mcp_repo_radar_mcp_analyze_repository(
-       full_name="mem0ai/mem0"
-   )
-   
-   mcp_repo_radar_mcp_get_repository_readme(
-       full_name="mem0ai/mem0"
-   )
-   ```
+   - 获取仓库元数据
+   - 获取 README 内容
 
 3. **技术分析**（重点关注）
    - 核心架构设计
@@ -916,14 +890,9 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
    - 期望: 易于集成
 
 2. **项目发现**
-   ```
-   mcp_repo_radar_mcp_rank_repositories(
-       topic="vector database client",
-       language="Python",
-       limit=10,
-       min_stars=100
-   )
-   ```
+   - 搜索关键词：`vector database client`
+   - 筛选语言：Python
+   - 筛选 Stars > 100
 
 3. **筛选条件**
    - 必须是 Python 包
@@ -936,82 +905,6 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
 
 ---
 
-### 常用 MCP 工具调用示例
-
-#### 搜索仓库
-
-```python
-# 按主题搜索
-mcp_repo_radar_mcp_search_repositories(
-    topic="ai agent framework",
-    language="Python",
-    limit=5,
-    min_stars=100,
-    sort="stars"
-)
-
-# 返回 Markdown 报告
-mcp_repo_radar_mcp_search_repositories_markdown(
-    topic="ai agent framework",
-    language="Python"
-)
-```
-
-#### 评分排名
-
-```python
-# 搜索并评分
-mcp_repo_radar_mcp_rank_repositories(
-    topic="mcp server",
-    limit=10,
-    min_stars=50
-)
-
-# 返回 Markdown
-mcp_repo_radar_mcp_rank_repositories_markdown(
-    topic="mcp server"
-)
-```
-
-#### 分析单个仓库
-
-```python
-# 分析仓库
-mcp_repo_radar_mcp_analyze_repository(
-    full_name="owner/repo"
-)
-
-# 返回 Markdown
-mcp_repo_radar_mcp_analyze_repository_markdown(
-    full_name="owner/repo"
-)
-```
-
-#### 比较多个仓库
-
-```python
-# 比较
-mcp_repo_radar_mcp_compare_repositories(
-    repositories="owner1/repo1, owner2/repo2, owner3/repo3"
-)
-
-# 返回 Markdown 表格
-mcp_repo_radar_mcp_compare_repositories_markdown(
-    repositories="owner1/repo1, owner2/repo2"
-)
-```
-
-#### 获取 README
-
-```python
-mcp_repo_radar_mcp_get_repository_readme(
-    full_name="owner/repo",
-    max_chars=8000
-)
-```
-
----
-
 ### 注意事项
 
 1. **GitHub API 限制**
@@ -1020,7 +913,7 @@ mcp_repo_radar_mcp_get_repository_readme(
    - 建议配置 GitHub Token
 
 2. **搜索限制**
-   - 单次最多返回 10 个结果
+   - 单次最多返回有限结果
    - 搜索结果可能不完整
    - 建议多次搜索不同关键词
 

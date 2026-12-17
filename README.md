@@ -4,127 +4,17 @@
 
 ## 🚀 快速开始
 
-### 1. 克隆仓库
+### Kiro 用户
 
-```bash
-git clone https://github.com/re0rs/skill-github-research.git
-cd skill-github-research
-```
+1. 克隆本仓库到本地
+2. 在 Kiro 中打开项目
+3. Steering 文件会自动加载，直接开始使用
 
-### 2. 安装 MCP Server
+### 其他 AI Agent 平台（Cursor、Claude Desktop、Codex 等）
 
-**Windows (PowerShell):**
-```powershell
-cd mcp
-.\setup.ps1
-```
-
-**macOS / Linux:**
-```bash
-cd mcp
-chmod +x setup.sh
-./setup.sh
-```
-
-### 3. 配置 GitHub Token
-
-编辑 `mcp/.env` 文件，填入你的 GitHub Token：
-
-```
-GITHUB_TOKEN=ghp_your_token_here
-```
-
-> 获取 Token: https://github.com/settings/tokens（勾选 `public_repo` 权限即可）
-
-### 4. 配置 MCP
-
-将 MCP 配置添加到 `.kiro/settings/mcp.json`（如果文件不存在则创建）：
-
-**Windows:**
-```json
-{
-  "mcpServers": {
-    "repo-radar": {
-      "command": "${workspaceFolder}/mcp/.venv/Scripts/python.exe",
-      "args": ["-m", "repo_radar_mcp.server"],
-      "cwd": "${workspaceFolder}/mcp"
-    }
-  }
-}
-```
-
-**macOS / Linux:**
-```json
-{
-  "mcpServers": {
-    "repo-radar": {
-      "command": "${workspaceFolder}/mcp/.venv/bin/python",
-      "args": ["-m", "repo_radar_mcp.server"],
-      "cwd": "${workspaceFolder}/mcp"
-    }
-  }
-}
-```
-
-> 💡 GitHub Token 已在 `mcp/.env` 中配置，MCP 启动时会自动读取，无需在此处重复配置。
-
-### 5. 重启 IDE
-
-重启后，MCP Server 会自动加载，你就可以开始使用了！
-
----
-
-## 🔧 其他平台配置
-
-### Cursor
-
-1. 完成上述步骤 1-3（克隆、安装、配置 Token）
-2. 创建 `.cursor/mcp.json`（或全局配置），内容同上
-3. 将 `AGENT_GUIDE.md` 添加到 Cursor 的 Rules 或 Context
-
-### Claude Desktop
-
-1. 完成上述步骤 1-3
-2. 编辑配置文件（需要使用**绝对路径**）：
-   - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-   - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-
-```json
-{
-  "mcpServers": {
-    "repo-radar": {
-      "command": "/完整路径/skill-github-research/mcp/.venv/bin/python",
-      "args": ["-m", "repo_radar_mcp.server"],
-      "cwd": "/完整路径/skill-github-research/mcp"
-    }
-  }
-}
-```
-
-3. 将 `AGENT_GUIDE.md` 上传到 Project Knowledge
-
-### OpenAI Codex CLI
-
-1. 完成上述步骤 1-3
-2. 使用命令添加 MCP Server：
-
-**macOS / Linux:**
-```bash
-codex mcp add repo-radar -- /完整路径/skill-github-research/mcp/.venv/bin/python -m repo_radar_mcp.server
-```
-
-**Windows:**
-```powershell
-codex mcp add repo-radar -- /完整路径/skill-github-research/mcp/.venv/Scripts/python.exe -m repo_radar_mcp.server
-```
-
-3. 验证配置：
-```bash
-codex mcp list
-```
-
-4. 在 Codex 中输入 `/mcp` 确认连接成功
-5. 参考 `AGENT_GUIDE.md` 了解如何使用
+1. 克隆本仓库
+2. 参考 `SKILL.md` 文件中的指导说明
+3. 确保你的 Agent 有 GitHub 访问能力（内置连接器或 API）
 
 ---
 
@@ -134,7 +24,6 @@ codex mcp list
 - **智能发现**：基于自然语言描述需求，自动搜索和筛选候选项目
 - **多维评估**：从活跃度、社区、成熟度、集成价值等多个维度评估项目
 - **结构化报告**：生成清晰的研究报告，包含推荐结论和行动建议
-- **一键部署**：内置 Repo Radar MCP，无需额外安装依赖
 
 ## 使用方式
 
@@ -157,7 +46,7 @@ codex mcp list
 ### 研究流程
 
 1. **理解需求** - 从自然语言中提取研究主题、使用场景、技术要求
-2. **发现候选** - 调用 Repo Radar MCP 搜索相关项目
+2. **发现候选** - 使用 GitHub 连接器搜索相关项目
 3. **初步筛选** - 根据元数据进行快速筛选
 4. **深入分析** - 评估应用价值、技术成熟度、集成成本
 5. **横向比较** - 多维度对比，确定推荐顺序
@@ -187,54 +76,29 @@ codex mcp list
 
 ```
 skill-github-research/
-├── SKILL.md                    # Skill 定义文件
+├── SKILL.md                    # Skill 定义和 Agent 执行指南
 ├── README.md                   # 本文件
 ├── LICENSE                     # MIT 许可证
-├── mcp/                        # 内置 MCP Server
-│   ├── setup.ps1               # Windows 安装脚本
-│   ├── setup.sh                # macOS/Linux 安装脚本
-│   ├── mcp.json.example        # MCP 配置模板 (Windows)
-│   ├── mcp-unix.json.example   # MCP 配置模板 (Unix)
-│   ├── .env.example            # 环境变量模板
-│   ├── pyproject.toml          # Python 项目配置
-│   ├── requirements.txt        # 依赖列表
-│   ├── server.py               # MCP 入口
-│   └── repo_radar_mcp/         # MCP 核心代码
 ├── .kiro/
 │   └── steering/
-│       └── github-research.md  # Agent 执行指导（核心）
-├── references/                 # 参考文档
-│   ├── application-value.md    # 应用价值评估指南
-│   └── evaluation-dimensions.md # 评估维度详解
+│       └── github-research.md  # Kiro steering 文件
+├── docs/
+│   └── change-logs/            # 变更记录
 └── reports/                    # 生成的报告存放目录
 ```
 
-## MCP 工具说明
+## 技术依赖
 
-| 工具 | 功能 |
-|------|------|
-| `search_repositories` | 搜索 GitHub 仓库 |
-| `rank_repositories` | 搜索并评分 |
-| `analyze_repository` | 分析单个仓库 |
-| `compare_repositories` | 比较多个仓库 |
-| `get_repository_readme` | 获取 README |
+本 Skill 依赖 Agent 内置的 GitHub 连接器能力：
+- 搜索 GitHub 仓库
+- 获取仓库元数据（Stars、Forks、Issues、更新时间等）
+- 获取 README 内容
 
-## 系统要求
+> 💡 公司内部 Agent 已内置 GitHub 连接器，无需额外配置。
 
-- Python 3.10+
-- GitHub Personal Access Token
-- Kiro IDE（或其他支持 MCP 的 AI Agent）
+## 参考项目致谢
 
-## 上游项目致谢
-
-本 Skill 内置了以下开源项目，遵守各自的 MIT 许可证：
-
-### Repo Radar MCP
-
-- **GitHub**: https://github.com/javiermorron/repo-radar-mcp
-- **作者**: Javier Morrón
-- **许可证**: MIT
-- **用途**: GitHub 仓库搜索、筛选、评分和比较
+本 Skill 的评估框架参考了以下开源项目的设计理念：
 
 ### repo-audit
 
@@ -246,23 +110,6 @@ skill-github-research/
 ## 许可证
 
 MIT License
-
-## 常见问题
-
-### MCP Server 无法启动？
-
-1. 确认 Python 3.10+ 已安装：`python --version`
-2. 确认安装脚本执行成功
-3. 确认 `.env` 文件中配置了 `GITHUB_TOKEN`
-4. 检查 MCP 配置路径是否正确
-
-### GitHub API 返回 401？
-
-GitHub Token 无效或已过期，请重新生成。
-
-### 搜索结果太少？
-
-GitHub API 有速率限制。确保配置了 Token 可提高限额。
 
 ## 后续改进方向
 

@@ -14,16 +14,16 @@ description: 研究 GitHub 开源项目的应用价值，帮助发现、评估�
 
 **以下要求必须遵守，不可自行判断省略或简化。违反任何一条即视为任务未完成。**
 
-### 1. 必须调用 MCP 搜索工具
+### 1. 必须使用 GitHub 连接器搜索项目
 
 - ❌ 禁止：仅使用已知项目、凭记忆推荐
-- ✅ 必须：调用 `mcp_repo_radar_mcp_search_repositories` 或 `mcp_repo_radar_mcp_rank_repositories` 进行搜索
+- ✅ 必须：使用 Agent 内置的 GitHub 连接器进行仓库搜索
 - ✅ 必须：尝试多个关键词组合（中英文）
 
 ### 2. 必须获取 README 进行深度分析
 
 - ❌ 禁止：仅根据 Star 数和描述做推荐
-- ✅ 必须：对每个候选项目调用 `mcp_repo_radar_mcp_get_repository_readme` 获取 README
+- ✅ 必须：对每个候选项目获取 README 内容
 - ✅ 必须：用自己的话提炼项目价值，不可复制原文
 
 ### 3. 必须进行横向对比
@@ -51,7 +51,7 @@ description: 研究 GitHub 开源项目的应用价值，帮助发现、评估�
 **报告发出前，必须逐项确认以下内容。任何一项未完成，不可交付。**
 
 ```
-[ ] 1. 是否调用了 MCP 搜索工具？（不能只用已知项目）
+[ ] 1. 是否使用 GitHub 连接器搜索了项目？（不能只用已知项目）
 [ ] 2. 是否对每个候选项目获取了 README？
 [ ] 3. 是否用自己的话写了 2-3 段项目介绍？（不是一句话定位）
 [ ] 4. 是否有横向对比表格？
@@ -108,15 +108,12 @@ description: 研究 GitHub 开源项目的应用价值，帮助发现、评估�
 
 ### 阶段二：发现候选项目（必须执行）
 
-**必须调用以下 MCP 工具进行搜索：**
+**必须使用 Agent 内置的 GitHub 连接器进行搜索，核心能力包括：**
 
-```
-mcp_repo_radar_mcp_search_repositories      # 搜索仓库
-mcp_repo_radar_mcp_rank_repositories        # 搜索并评分
-mcp_repo_radar_mcp_analyze_repository       # 分析单个仓库
-mcp_repo_radar_mcp_compare_repositories     # 比较多个仓库
-mcp_repo_radar_mcp_get_repository_readme    # 获取 README
-```
+- **搜索仓库** - 按关键词、语言、Stars 等条件搜索
+- **获取仓库信息** - 获取仓库的元数据（Stars、Forks、Issues、更新时间等）
+- **获取 README** - 获取项目的 README 文档内容
+- **比较仓库** - 对比多个仓库的基本指标
 
 **搜索策略（必须遵守）：**
 - 必须使用多个关键词组合（中英文都尝试）
@@ -141,8 +138,8 @@ mcp_repo_radar_mcp_get_repository_readme    # 获取 README
 
 #### 信息获取（必须执行）
 
-1. **必须**使用 MCP 工具获取 README：`mcp_repo_radar_mcp_get_repository_readme`
-2. **必须**使用 MCP 工具分析仓库：`mcp_repo_radar_mcp_analyze_repository`
+1. **必须**获取项目 README 内容
+2. **必须**获取仓库元数据（Stars、Forks、最近更新、Issues 等）
 
 #### 价值提炼输出要求（必须遵守）
 
@@ -301,17 +298,8 @@ n8n 最大的特点是兼顾了"无代码"和"有代码"两种使用方式：普
 ## 交互原则
 
 1. **需求驱动**：根据用户实际意图动态选择研究流程
-2. **深度优先**：必须使用 MCP 工具进行深度分析
+2. **深度优先**：必须使用 GitHub 连接器进行深度分析
 3. **报告必生成**：每次研究必须生成报告文件
 4. **证据支撑**：重要结论必须有实际证据
 5. **诚实标注**：不确定的内容明确标注
 6. **结论明确**：给出可执行的决策建议
-
----
-
-## 参考文档
-
-详细的评估指南请参考：
-- #[[file:references/application-value.md]] - 应用价值评估指南
-- #[[file:references/evaluation-dimensions.md]] - 评估维度详解
-- #[[file:references/usage-examples.md]] - 使用示例
